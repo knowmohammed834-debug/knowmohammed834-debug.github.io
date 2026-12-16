@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin</title>
+<style>
+:root{--paper:#F3F5F7;--ink:#10212F;--muted:#55677A;--line:#CBD5DF;--accent:#2540D9;--accent-ink:#fff;--bad:#B3261E;--ok:#157347}
+@media (prefers-color-scheme:dark){:root{--paper:#0E1822;--ink:#E8EEF4;--muted:#93A4B5;--line:#24364A;--accent:#7C93FF;--accent-ink:#0E1822;--bad:#FF8A80;--ok:#7BD9A5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.7 system-ui,"Segoe UI",Tahoma,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.wrap{max-width:760px;margin:0 auto;padding:22px}
+h1{font-size:28px;margin:0 0 6px}h2{font-size:21px;margin:0 0 12px}
+.box{border:1px solid var(--line);border-radius:10px;padding:18px;margin:18px 0}
+label{display:block;font-weight:700;margin:12px 0 4px}
+input,textarea{width:100%;font:inherit;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:6px;padding:8px 10px}
+textarea{min-height:90px}
+button{font:inherit;font-weight:700;border:0;border-radius:6px;padding:10px 20px;background:var(--accent);color:var(--accent-ink);cursor:pointer;margin:12px 0 0 8px}
+button.alt{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button.del{background:transparent;color:var(--bad);border:2px solid var(--bad)}
+.item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}.item b{display:block}
+.item small{color:var(--muted)}
+.row{display:flex;gap:6px;flex-wrap:wrap}.row button{margin:0;padding:6px 12px}
+#msg{min-height:28px;font-weight:700}.ok{color:var(--ok)}.bad{color:var(--bad)}
+.hint{color:var(--muted);font-size:15px;margin:4px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>لوحة التحكم</h1>
+  <p class="hint">من هنا بتضيف وتعدّل مشاريعك. الحفظ مش هيشتغل غير بالتوكن بتاعك إنت.</p>
+  <div id="msg" role="status"></div>
+
+  <div class="box">
+    <h2>1. الإعدادات (مرة واحدة)</h2>
+    <label for="repo">اسم المخزن (اسم-المستخدم/اسم-المخزن)</label>
+    <input id="repo" dir="ltr" value="knowmohammed834-debug/omar-mohamed">
+    <label for="token">التوكن (Token)</label>
+    <input id="token" type="password" dir="ltr" autocomplete="off" placeholder="github_pat_...">
+    <p class="hint">التوكن بيتخزن في متصفحك إنت بس.</p>
+    <button id="load">تحميل مشاريعي</button>
+  </div>
+
+  <div class="box">
+    <h2 id="formTitle">2. إضافة مشروع</h2>
+    <label for="title">اسم المشروع</label><input id="title" dir="auto">
+    <label for="desc">وصف قصير</label><textarea id="desc" dir="auto"></textarea>
+    <label for="tags">التقنيات (افصل بينها بفاصلة)</label><input id="tags" dir="ltr" placeholder="Python, Pandas">
+    <label for="link">لينك المشروع (اختياري)</label><input id="link" dir="ltr" placeholder="https://github.com/...">
+    <button id="add">إضافة</button><button id="cancel" class="alt" hidden>إلغاء التعديل</button>
+  </div>
+
+  <div class="box">
+    <h2>3. مشاريعك</h2>
+    <div id="list"><p class="hint">دوس "تحميل مشاريعي" الأول.</p></div>
+    <button id="save">حفظ على الموقع</button>
+  </div>
+</div>
+<script>
+var $=function(i){return document.getElementById(i)};
+var projects=[],sha=null,editing=-1,loaded=false;
+try{$("repo").value=localStorage.getItem("repo")||$("repo").value;$("token").value=localStorage.getItem("tok")||""}catch(e){}
+function say(t,c){var m=$("msg");m.textContent=t;m.className=c||""}
+function b64e(s){var b=new TextEncoder().encode(s),r="";b.forEach(function(x){r+=String.fromCharCode(x)});return btoa(r)}
+function b64d(s){var r=atob(s.replace(/\s/g,"")),b=new Uint8Array(r.length);for(var i=0;i<r.length;i++)b[i]=r.charCodeAt(i);return new TextDecoder().decode(b)}
+function api(method,body){
+  var repo=$("repo").value.trim(),tok=$("token").value.trim();
+  try{localStorage.setItem("repo",repo);localStorage.setItem("tok",tok)}catch(e){}
+  return fetch("https://api.github.com/repos/"+repo+"/contents/projects.json"+(method==="GET"?"?ref=main":""),{
+    method:method,headers:{"Authorization":"Bearer "+tok,"Accept":"application/vnd.github+json"},
+    body:body?JSON.stringify(body):undefined});
+}
+function draw(){
+  var box=$("list");box.textContent="";
+  if(!projects.length){var p=document.createElement("p");p.className="hint";p.textContent="مفيش مشاريع لسه.";box.appendChild(p);return}
+  projects.forEach(function(pr,i){
+    var d=document.createElement("div");d.className="item";
+    var t=document.createElement("div");var b=document.createElement("b");b.textContent=pr.title;b.dir="auto";
+    var s=document.createElement("small");s.textContent=pr.tags||"";s.dir="ltr";t.appendChild(b);t.appendChild(s);
+    var r=document.createElement("div");r.className="row";
+    [["فوق",function(){mv(i,-1)}],["تحت",function(){mv(i,1)}],["تعديل",function(){edit(i)}],["حذف",function(){del(i)},"del"]].forEach(function(a){
+      var x=document.createElement("button");x.textContent=a[0];x.className=a[2]||"alt";x.onclick=a[1];r.appendChild(x)});
+    d.appendChild(t);d.appendChild(r);box.appendChild(d);
+  });
+}
+function mv(i,k){var j=i+k;if(j<0||j>=projects.length)return;var t=projects[i];projects[i]=projects[j];projects[j]=t;draw();say("اتغيّر الترتيب. دوس حفظ على الموقع.")}
+function del(i){if(confirm("متأكد إنك عايز تمسح المشروع ده؟")){projects.splice(i,1);draw();say("اتمسح. دوس حفظ على الموقع.")}}
+function edit(i){var p=projects[i];editing=i;$("title").value=p.title;$("desc").value=p.description;$("tags").value=p.tags||"";$("link").value=p.link||"";
+  $("add").textContent="حفظ التعديل";$("cancel").hidden=false;$("formTitle").textContent="2. تعديل مشروع";$("title").focus()}
+function reset(){editing=-1;["title","desc","tags","link"].forEach(function(k){$(k).value=""});$("add").textContent="إضافة";$("cancel").hidden=true;$("formTitle").textContent="2. إضافة مشروع"}
+$("cancel").onclick=reset;
+$("add").onclick=function(){
+  var p={title:$("title").value.trim(),description:$("desc").value.trim(),tags:$("tags").value.trim(),link:$("link").value.trim()};
+  if(!p.title){say("اكتب اسم المشروع الأول.","bad");return}
+  if(p.link&&!/^https?:\/\//i.test(p.link)){say("اللينك لازم يبدأ بـ https://","bad");return}
+  if(editing>=0)projects[editing]=p;else projects.push(p);
+  reset();draw();say("تمام. دوس حفظ على الموقع عشان يظهر للناس.","ok");
+};
+$("load").onclick=function(){
+  say("بحمّل...");
+  api("GET").then(function(r){
+    if(r.status===404){projects=[];sha=null;loaded=true;draw();say("مفيش projects.json لسه. ضيف مشاريعك وهيتعمل أول ما تحفظ.");return}
+    if(r.status===401||r.status===403){say("التوكن غلط أو مالوش صلاحية.","bad");return}
+    if(!r.ok){say("حصلت مشكلة. اتأكد من اسم المخزن.","bad");return}
+    return r.json().then(function(j){sha=j.sha;projects=JSON.parse(b64d(j.content));loaded=true;draw();say("اتحمّل "+projects.length+" مشروع.","ok")});
+  }).catch(function(){say("مفيش نت أو حصلت مشكلة.","bad")});
+};
+$("save").onclick=function(){
+  if(!loaded){say("دوس تحميل مشاريعي الأول.","bad");return}
+  say("بحفظ...");
+  var body={message:"Update projects",content:b64e(JSON.stringify(projects,null,2)),branch:"main"};
+  if(sha)body.sha=sha;
+  api("PUT",body).then(function(r){
+    if(r.status===401||r.status===403||r.status===404){say("مقدرتش أحفظ. اتأكد من التوكن وصلاحية Contents.","bad");return}
+    if(r.status===409||r.status===422){say("الملف اتغيّر من مكان تاني. دوس تحميل مشاريعي وجرب تاني.","bad");return}
+    if(!r.ok){say("حصلت مشكلة وإنت بتحفظ.","bad");return}
+    return r.json().then(function(j){sha=j.content.sha;say("اتحفظ ✓ هيظهر على الموقع بعد دقيقة أو اتنين.","ok")});
+  }).catch(function(){say("مفيش نت أو حصلت مشكلة.","bad")});
+};
+</script>
+</body>
+</html>

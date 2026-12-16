@@ -1,0 +1,20 @@
+[
+  {
+    "title": "Heart Disease Data Analysis",
+    "description": "A Python project on heart.csv: cleaning and exploring the data in 10 stages, and presenting the results clearly.",
+    "tags": "Python, Pandas",
+    "link": ""
+  },
+  {
+    "title": "Dashboard from Kaggle Data",
+    "description": "Data preparation and an interactive dashboard that sums up the key numbers, with a PDF report.",
+    "tags": "Preprocessing, Dashboard",
+    "link": ""
+  },
+  {
+    "title": "Sweets Shop Web Page",
+    "description": "A simple landing page for a shop with products, prices and a WhatsApp order button.",
+    "tags": "HTML, CSS",
+    "link": ""
+  }
+]
